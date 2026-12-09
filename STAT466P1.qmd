@@ -1,0 +1,577 @@
+---
+title: "STAT466P1"
+format: html
+editor: visual
+author: "Alejandro Gomez"
+---
+
+```{r}
+# libraries
+library(tidyverse)
+library(car)
+library(GPfit)
+library(tidymodels)
+library(glmnet)
+library(kableExtra)
+```
+
+```{r}
+df = read_csv("STAT466P1DATA.csv")
+```
+## Data Cleaning
+
+Cleaning Columns 1-9
+
+```{r}
+# Column 2 - ordinal
+
+df = df |> 
+  mutate(Disneyland = case_when(
+    is.na(`Disneyland Resort (California)`) ~ NA_integer_,
+    `Disneyland Resort (California)` == "Never Visited" ~ 0,
+    `Disneyland Resort (California)` == "Visited more than one year ago" ~ 1,
+    `Disneyland Resort (California)` == "Visited once in the past year" ~ 2,
+    `Disneyland Resort (California)` == "Visited multiple times in the past year" ~ 3)) 
+```
+
+```{r}
+# Column 3 - ordinal
+
+df = df |> 
+  mutate(Walt_Disney = case_when(
+    is.na(`Walt Disney World Resort (Florida)`) ~ NA_integer_,
+    `Walt Disney World Resort (Florida)` == "Never Visited" ~ 0,
+    `Walt Disney World Resort (Florida)` == "Visited more than one year ago" ~ 1,
+    `Walt Disney World Resort (Florida)` == "Visited once in the past year" ~ 2,
+    `Walt Disney World Resort (Florida)` == "Visited multiple times in the past year" ~ 3))
+```
+
+```{r}
+# Column 4 - ordinal
+
+df = df |>  
+  mutate(Universal_H = case_when(
+    is.na(`Universal Studios Hollywood (CA)`) ~ NA_integer_,
+    `Universal Studios Hollywood (CA)` == "Never Visited" ~ 0,
+    `Universal Studios Hollywood (CA)` == "Visited more than one year ago" ~ 1,
+    `Universal Studios Hollywood (CA)` == "Visited once in the past year" ~ 2,
+    `Universal Studios Hollywood (CA)` == "Visited multiple times in the past year" ~ 3))
+```
+
+```{r}
+# Column 5 - ordinal
+
+df = df |>  
+  mutate(Universal_O = case_when(
+    is.na(`Universal Orlando Resort (Florida)`) ~ NA_integer_,
+    `Universal Orlando Resort (Florida)` == "Never Visited" ~ 0,
+    `Universal Orlando Resort (Florida)` == "Visited more than one year ago" ~ 1,
+    `Universal Orlando Resort (Florida)` == "Visited once in the past year" ~ 2,
+    `Universal Orlando Resort (Florida)` == "Visited multiple times in the past year" ~ 3))
+```
+
+```{r}
+# Column 6 - ordinal
+# does not have the "Visited multiple times in the past year" option like the others
+
+df = df |> 
+  mutate(LegoLand = case_when(
+    is.na(`Legoland (California/Florida/New York)`) ~ NA_integer_,
+    `Legoland (California/Florida/New York)` == "Never Visited" ~ 0,
+    `Legoland (California/Florida/New York)` == "Visited more than one year ago" ~ 1,
+    `Legoland (California/Florida/New York)` == "Visited once in the past year" ~ 2))
+```
+
+```{r}
+# Column 7 - ordinal
+
+df = df |> 
+  mutate(Sea_World = case_when(
+    is.na(`Sea World (California/Florida/Texas)`) ~ NA_integer_,
+    `Sea World (California/Florida/Texas)` == "Never Visited" ~ 0,
+    `Sea World (California/Florida/Texas)` == "Visited more than one year ago" ~ 1,
+    `Sea World (California/Florida/Texas)` == "Visited once in the past year" ~ 2,
+    `Sea World (California/Florida/Texas)` == "Visited multiple times in the past year" ~ 3))
+```
+
+```{r}
+# Column 8 - ordinal
+# does not have the "Visited multiple times in the past year" and Visited once in the past year" options like the others
+
+df = df |> 
+  mutate(Morgans = case_when(
+    is.na(`Morgans Wonderland (Texas)`) ~ NA_integer_,
+    `Morgans Wonderland (Texas)` == "Never Visited" ~ 0,
+    `Morgans Wonderland (Texas)` == "Visited more than one year ago" ~ 1,
+    `Sea World (California/Florida/Texas)` == "Visited once in the past year" ~ 2))
+```
+
+```{r}
+# Column 9 - ordinal
+# does not have the "Visited multiple times in the past year" and Visited once in the past year" options like the others
+
+df = df |> 
+  mutate(Other_rf = case_when(
+    is.na(Other) ~ NA_integer_,
+    Other == "Never Visited" ~ 0,
+    Other == "Visited more than one year ago" ~ 1,
+    Other == "Visited once in the past year" ~ 2,
+    Other == "Visited multiple times in the past year" ~ 3))
+```
+
+Cleaning Columns 10-20 
+
+```{r}
+# Column 10 - nominal
+# Consider collapsing sea world, legoland, universal into other
+df = df |>
+  mutate(Recent_park = case_when(
+      `Recent Park` == "Walt Disney World Resort (Florida)" ~ "Disney_World",
+      `Recent Park` == "Universal Orlando Resort (Florida)" ~ "Universal_Orlando",
+      `Recent Park` == "Disneyland Resort (California)" ~ "Disneyland",
+      `Recent Park` == "Universal Studios Hollywood (California)" ~ "Universal_Studios",
+      `Recent Park` == "Legoland (California/Florida/New York)" ~ "Legoland",
+      `Recent Park` == "Sea World (California/Florida/Texas)" ~ "Sea_World",
+      TRUE ~ "Other"))
+
+df = df |> 
+  mutate(Recent_park = factor(Recent_park))
+```
+
+```{r}
+# Column 11 - ordinal
+# 1 NA values
+df = df |> 
+  mutate(Group_Size = case_when(
+      `Group Size` == "Alone" ~ 0,
+      `Group Size` == "1 other person" ~ 1,
+      `Group Size` == "2-4 other people" ~ 2,
+      `Group Size` == "5+ other people" ~ 3,
+      is.na(`Group Size`) ~ NA_integer_))
+```
+
+```{r}
+# Column 12 - ordinal
+df = df |> 
+  mutate(Trip_Structure = case_when(
+    `Trip Structure` == "Less than a day" ~ 0,
+    `Trip Structure` == "Full day" ~ 1,
+    `Trip Structure` == "Multiple days" ~ 2))
+```
+
+```{r}
+# Column 13 - ordinal
+df = df |> 
+  mutate(Enjoyment_rf = case_when(
+    Enjoyment == "Extremely positive" ~ 0,
+    Enjoyment == "Somewhat positive" ~ 0,
+    Enjoyment == "Neither positive nor negative" ~ 1,
+    Enjoyment == "Somewhat negative" ~ 1))
+```
+
+```{r}
+# Column 14 - ordinal
+df = df |>  
+  mutate(Visit_Activities = case_when(
+    `Visit Activities` == "Go entirely for attractions" ~ 3,
+    `Visit Activities` == "Go mostly for attractions" ~ 2,
+    `Visit Activities` == "Go for both attractions and environment equally" ~ 1,
+    `Visit Activities` == "Go mostly for environment" ~ 0))
+```
+
+```{r}
+# Column 15 - ordinal
+# Moved missing values into I dont know/Remember
+# collapsse yes no idk
+df = df |> 
+  mutate(Group_Split = case_when(
+      `Group Split (Party involuntarily spit up at any point)` == "We were not split" ~ "0",
+      `Group Split (Party involuntarily spit up at any point)` == "We were sometimes split" ~ "1",
+      `Group Split (Party involuntarily spit up at any point)` == "We were often split" ~ "2",
+      `Group Split (Party involuntarily spit up at any point)` == "I don't know/remember" ~ "0",
+      TRUE ~ NA))
+
+#df = df |> mutate(Group_Split = factor(Group_Split, levels = c('No','Yes','Unsure')))
+
+```
+
+```{r}
+# Column 16 - nominal
+# collapse yes no idk
+df = df |> 
+  mutate(Separation = case_when(
+    `Separation (Party involuntarily separated from other guests)` == "I don't know/remember" ~ 0,
+    `Separation (Party involuntarily separated from other guests)` == "We were not separated" ~ 0, 
+    `Separation (Party involuntarily separated from other guests)` == "We were sometimes separated" ~ 1,
+    `Separation (Party involuntarily separated from other guests)` == "We were often separated" ~ 2))
+
+#df = df |> mutate(Separation = factor(Separation, levels = c('No','Yes','Unsure')))
+
+```
+
+```{r}
+# Column 17 - nominal
+
+df = df |> 
+  mutate(Disability_rf = case_when(
+      Disability == "I DO NOT identify as having a disability" ~ 'No',
+      Disability == "I identify as having a disability" ~ 'Yes',
+      Disability == "Other" ~ 'Other',
+      Disability == "Prefer not to answer" ~ 'Other'))
+
+df = df |> mutate(Disability_rf = factor(Disability_rf, levels = c("No","Yes","Other")))
+```
+
+```{r}
+# Column 18 - nominal
+
+df = df |> 
+  mutate(Neurodivergence_rf = case_when(
+      Neurodivergence == "I DO NOT identify as neurodivergent" ~ "No",
+      Neurodivergence == "I identify as neurodivergent" ~ "Yes",
+      TRUE ~ 'Other'))
+
+df = df |> mutate(Neurodivergence_rf = factor(Neurodivergence_rf, levels = c("No","Yes","Other")))
+```
+
+
+```{r}
+# Column 19 - nominal
+
+df = df |> 
+  mutate(Disability_Visit = case_when(
+    `Disability Visit (Anyone in party with disability)` == "I am unsure if I have visited with someone who identifies as having a disability" ~ "Unsure/Other",
+    `Disability Visit (Anyone in party with disability)` == "I HAVE NOT visited with someone who identifies as having a disability" ~ "No",
+    `Disability Visit (Anyone in party with disability)` == "I HAVE visited with someone who identifies as having a disability" ~ "Yes",
+    `Disability Visit (Anyone in party with disability)` == "Other" ~ "Unsure/Other"))
+
+df = df |> mutate(Disability_Visit = factor(Disability_Visit, levels = c("No","Yes","Unsure/Other")))
+```
+
+Cleaning columns 20 - 29
+
+```{r}
+# column 20 -- nominal
+df = df |> 
+  mutate(ND_visit = case_when(
+    `Neurodivergence Visit ((Anyone in party with neurodivergent)` ==
+    "I HAVE visited with someone who identifies as neurodivergent" ~ "Yes",
+    `Neurodivergence Visit ((Anyone in party with neurodivergent)` == "I am unsure if I have visited with someone who identifies as neurodivergent" ~ "Unsure/Other",
+    `Neurodivergence Visit ((Anyone in party with neurodivergent)` == "I HAVE NOT visited with someone who identifies as neurodivergent" ~ "No",
+    `Neurodivergence Visit ((Anyone in party with neurodivergent)` == "Other" ~ "Unsure/Other"))
+
+# turning into factor
+df = df |> mutate(ND_visit = factor(ND_visit, levels = c("No","Yes","Unsure/Other")))
+```
+
+```{r}
+# column 21 -- nominal
+df = df |> 
+  mutate(Accoms_used = case_when(
+    `Accommodations used` == 'No' ~ 'No',
+    `Accommodations used` == 'Yes' ~ 'Yes',
+    is.na(`Accommodations used`) ~ 'NA'))
+
+# turning into factor
+df = df |> mutate(Accoms_used = factor(Accoms_used, levels = c("No","Yes","NA")))
+```
+
+```{r}
+# column 22 -- ordinal
+## I made the I was not involved in securing the accommodations and NA value in the new variable because it presents not valuable information for the linear model
+
+## Do not use in model, not enough data 91 missing
+
+df = df |> 
+  mutate(Accom_issues  = case_when(
+  is.na(`Accommodation Issues (If used accommodations then any difficulty securing)`) ~ NA_integer_,
+  `Accommodation Issues (If used accommodations then any difficulty securing)` == 'A little difficulty' ~ 1,
+  `Accommodation Issues (If used accommodations then any difficulty securing)` ==
+    'Accommodations could not be secured' ~ 4,
+  `Accommodation Issues (If used accommodations then any difficulty securing)` == 'No difficulty' ~ 0,
+  `Accommodation Issues (If used accommodations then any difficulty securing)` == 'I was not involved in securing the accommodations' ~ NA_integer_,
+  `Accommodation Issues (If used accommodations then any difficulty securing)` == 'Some difficlty' ~ 2, 
+  `Accommodation Issues (If used accommodations then any difficulty securing)` == 'A lot of difficulty' ~ 3))
+
+```
+
+
+```{r}
+# column 23 -- ordinal
+df = df |> 
+  mutate(Accom_succ = case_when(
+    is.na(`Accom. Success (If used accommodations then how well they addressed difficulties)`) ~ NA_integer_,
+    `Accom. Success (If used accommodations then how well they addressed difficulties)` == 'Accommodations addressed all difficulties' ~ 0,
+    `Accom. Success (If used accommodations then how well they addressed difficulties)` == 'Accommodations were very helpful' ~ 1,
+    `Accom. Success (If used accommodations then how well they addressed difficulties)` == 'Accommodations somewhat helped' ~ 2,
+    `Accom. Success (If used accommodations then how well they addressed difficulties)` == 'I cannot say whether the accommodation was successful' ~ 3,
+    `Accom. Success (If used accommodations then how well they addressed difficulties)` == 'Accommodations did not help at all' ~ 4))
+```
+
+```{r}
+# column 24 -- ordinal
+df = df |> 
+  mutate(accom_infob = case_when(
+    is.na(`Availability of accommodation information BEFORE visit`) ~ NA_integer_,
+    `Availability of accommodation information BEFORE visit` == 'Very Easy' ~ 0,
+    `Availability of accommodation information BEFORE visit` == 'Somewhat Easy' ~ 1,
+    `Availability of accommodation information BEFORE visit` == 'Neither Easy nor Difficult' ~ 2,
+    `Availability of accommodation information BEFORE visit` == 'Somewhat Difficult' ~ 3,
+    `Availability of accommodation information BEFORE visit` == 'Very Difficult' ~ 4))
+```
+
+```{r}
+# column 25 -- ordinal
+df = df |> 
+  mutate(accom_infod = case_when(
+    is.na(`Availability of accommodation information DURING visit`) ~ NA_integer_,
+    `Availability of accommodation information DURING visit` == 'Very Easy' ~ 0,
+    `Availability of accommodation information DURING visit` == 'Somewhat Easy' ~ 1,
+    `Availability of accommodation information DURING visit` == 'Neither Easy nor Difficult' ~ 2,
+    `Availability of accommodation information DURING visit` == 'Somewhat Difficult' ~ 3,
+    `Availability of accommodation information DURING visit` == 'Very Difficult' ~ 4))
+```
+
+```{r}
+# column 26 -- nominal
+df = df |> 
+  mutate(guides_b = case_when(
+    is.na(`Awareness of accessibility guides BEFORE`) ~ NA,
+    `Awareness of accessibility guides BEFORE` == 'No' ~ 'No',
+    `Awareness of accessibility guides BEFORE` == 'Yes' ~ 'Yes'))
+
+# turning into a factor
+df = df |> mutate(guides_b = factor(guides_b, levels = c('No','Yes','NA')))
+```
+
+```{r}
+# column 27 -- nominal
+df = df |> 
+  mutate(Used_guide = case_when(
+    is.na(`Used accessibility guides`) ~ 'NA',
+    `Used accessibility guides` == 'No' ~ "No",
+    `Used accessibility guides` == 'Yes' ~ "Yes"))
+
+# turning into a factor
+df = df |> mutate(Used_guide = factor(Used_guide, levels = c("No","Yes",'NA')))
+```
+
+```{r}
+# column 28 -- ordinal
+# too much missing data - do not use in model - 119
+df = df |> 
+  mutate(guide_useful = case_when(
+    is.na(`Guide Useful (Only if used)`) ~ NA_integer_,
+    `Guide Useful (Only if used)` == 'Extremely useful' ~ 0,
+    `Guide Useful (Only if used)` == 'Very Useful' ~ 1,
+    `Guide Useful (Only if used)` == 'Moderately useful' ~ 2,
+    `Guide Useful (Only if used)` == 'Slightly useful' ~ 3,
+    `Guide Useful (Only if used)` == 'Not at all useful' ~ 4))
+```
+
+```{r}
+# column 29 -- ordinal
+## in this case I am assuming the other category will be used for more severe critiques
+df = df |> 
+  mutate(guide_notused = case_when(
+    is.na(`Guides Not Used (If guides not used then why not)`) ~ NA_integer_,
+    `Guides Not Used (If guides not used then why not)` == 'Did not need them' ~ 0,
+    `Guides Not Used (If guides not used then why not)` == 'Did not know about them' ~ 1,
+    `Guides Not Used (If guides not used then why not)` == 'Could not find them' ~ 2,
+    `Guides Not Used (If guides not used then why not)` == 'Other' ~ 3))
+```
+
+Cleaning Columns 30 - 35
+
+```{r}
+# Column 30 - nominal 
+# there was only one response under 18 so I put it last
+df = df |>
+  mutate(Age_rf = case_when(Age == "18-24 years old" ~ "<24",
+                         Age == "25-34 years old" ~ "25-34",
+                         Age == "35-44 years old" ~ "35+",
+                         Age == "45-54 years old" ~ "35+",
+                         Age == "55-64 years old" ~ "35+",
+                         is.na(Age) ~ 'NA',
+                         Age == "Under 18" ~ "<24"))
+
+df = df |> mutate(Age_rf = factor(Age_rf, levels = c('<24','25-34','35+')))
+```
+
+```{r}
+# Column 31 - nominal
+df = df |>
+  mutate(Gender_rf = case_when(Gender == "Female" ~ "Female",
+                         Gender == "Male" ~ "Male",
+                         Gender == "Non-binary / third gender" ~ "Non-Binary",
+                         Gender == "Prefer not to say" ~ "Other",
+                         Gender == NA ~ "Other"))
+
+df = df |> mutate(Gender_rf = factor(Gender_rf, levels = c("Male","Female","Non")))
+```
+
+```{r}
+# Column 32 - nomimal
+df = df |>
+  mutate(Race_rf = case_when(Race == "Nonwhite" ~ "NonWhite",
+                         Race == "White" ~ "White"))
+df = df |> mutate(Race_rf = factor(Race_rf, levels = c("White","NonWhite")))
+```
+
+Columns 33-35 are quanitative factors, do not need to be modified
+
+```{r}
+df = df |> 
+  mutate(Stigma = `factor_1_stigma`,
+         Planning = `factor_2_planning`,
+         Interpersonal = `factor_3_interpersonal`)
+```
+
+```{r}
+# Establishing cleaned dataset
+df2 = df[36:69] |> 
+  mutate(ID = df$ID)
+
+df2 = df2 |> 
+  rename(Race = Race_rf,
+         Gender = Gender_rf,
+         Age = Age_rf,
+         ND = Neurodivergence_rf,
+         Disability = Disability_rf,
+         Enjoyment = Enjoyment_rf,
+         Other = Other_rf)
+```
+
+## Lasso Regression to Identify Potential Predictors of Stigma
+
+```{r}
+# Gathering all variables that could be used in each of the 3 factor models
+# Excluded any variables that are a result of nested questions from the survey
+df3 = df2 |> 
+  select(
+    Recent_park,
+    Group_Size,
+    Trip_Structure,
+    Enjoyment,
+    Visit_Activities,
+    Group_Split,
+    Separation,
+    Disability,
+    ND,
+    Disability_Visit,
+    ND_visit,
+    Accoms_used,
+    #Accom_issues,
+    #Accom_succ,
+    #accom_infob,
+    #accom_infod,
+    guides_b,
+    Used_guide,
+    #guide_useful,
+    #guide_notused,
+    Age,
+    Gender,
+    Race,
+    Stigma
+    #Planning,
+    #Interpersonal
+  )
+```
+
+```{r}
+# Lasso regression with a penalty pf 0.1
+glmnet_spec <- linear_reg(penalty = 0.1, mixture = 1) |> 
+  set_engine("glmnet")
+
+tidy(fit(glmnet_spec, Stigma ~ ., data = df3)) |> 
+  arrange(-abs(estimate)) |> kable()
+
+```
+
+```{r}
+# Regression model incorporating the variables identified as signficant in the lasso regression
+fit_red = lm(Stigma ~ ND + Group_Split + Disability + Separation + Recent_park + Disability_Visit + Used_guide, data = df2)
+
+summary(fit_red)
+```
+
+```{r}
+# VIF table to identify multicollinearity. No significant values identified.
+vif(fit_red) |> 
+  kable()
+```
+
+
+## Conclusions, Interpetations, and Graphics:
+Used_Guide:
+A p-value of 0.04, strong evidence of an association between whether a visitor used a guide or not. 
+Compared to visitors who filled out the survey that did not use a guide at theme parks, the population proportion stigma for visitors who failed to answer the question is estimated to be 0.99 points higher/worse, after adjusting for the other variables.
+
+Recent_Park:
+P-Value:0.073, reasonable evidence of an association between a visitors last park they have visited and stigma. 
+Compared to theme park visitors who last visited Disney World, the population stigma for visitors that most recently visited LegoLand is expected to be 1.506 points lower, after adjusting for the other variables. This result is good, implies they should look into how LegoLand approaches inclusivity and more.
+
+```{r}
+# Box plot of Recent Park by each level
+ggplot(data = df2, aes(x = Recent_park, y = Stigma)) +
+  geom_boxplot(col = 'navy', fill = 'lightblue') + 
+  labs(x = "Most Recent Park Visited", y = "Stigma Score", title = "Stigma Score for Visitors who most recently Visited Theme Parks") +
+  scale_x_discrete(labels = c("Disney World", "Disneyland", "Legoland","Other","Sea World", "Univ_Orlando","Univ_Studio"))
+```
+
+Group_Split:
+P_Value: 0.081, reasonable evidence of association between if a group had been split and stigma
+Compared to visitor groups that were not split or were unsure if they had split, the population stigma for theme park visitors who were often split, is expected to be 0.692 points higher, implying an increase in stigma, after adjusting for other vairables. This result is not good, implying that theme parks should look into finding more accessible walkways/lines.
+
+```{r}
+# Box plot of Group Status by level
+ggplot(data = df2, aes(x = Group_Split, y = Stigma)) +
+  geom_boxplot(col = 'navy', fill = 'lightblue') + 
+  labs(x = "Was the group split?", y = "Stigma Score", title = "Distributions of Stigma by Split Group Status") + 
+  scale_x_discrete(labels = c("Not Split", "Sometimes", "Often", "N/A"))
+```
+
+ND:
+P-Value: 0.598, good evidence of an association between Neurodivergence and Stigma
+Compared to visitors that do not identify as Neurodivergent, the population stigma for those who do identify as neurodivergent is expected to be 0.40 points higher, after adjusting for other variables. This implies theme parks should look for ways to make Neurodivergent visitors more included/welcome.
+
+```{r}
+# Box plot of Neurodivergence Status by Status
+ggplot(data = df2, aes(x = ND, y = Stigma)) + 
+  geom_boxplot(col = 'navy', fill = 'lightblue') + 
+  labs(x = "Neurodivergence", y = "Stigma Score", title = "Distribution of Stigma by Neurodivergence Status") + 
+  scale_x_discrete(labels = c("No", "Yes", "Other"))
+```
+
+## Tables and Validity Conditions for Memo
+
+```{r}
+# Table of only significant predictors from stigma model
+data.frame(Variables = c("Nuerodivergence (Yes)", "Group Split (Often)","Recent Park (Legoland)","Used Guide (NA)"), 
+           Estimate = c(0.4008, 0.6924, -1.5055, 0.9902), "P Value" = c(0.0598,0.0810,0.0734,0.0401)) |> kable()
+```
+
+Model Assumptions
+
+```{r}
+# Residual Plots
+residualPlots(fit_red)
+```
+
+
+```{r}
+# Main Residual vs. Fitted Plot
+ggplot(data.frame(fitted = fitted.values(fit_red), resid = residuals(fit_red)),aes(x = resid, y = fitted)) +
+  geom_point(col = 'navy') +
+  labs(x = "Residuals", y = "Fitted", title = "Residuals vs. Fitted Plot")
+```
+
+
+```{r}
+# QQ-Plot
+ggplot(data.frame(resid = residuals(fit_red)), aes(sample = resid)) +
+  stat_qq(col = 'navy') +
+  stat_qq_line() + 
+  labs(x = "", y = "", title = "QQ-Plot of residuals")
+```
+
